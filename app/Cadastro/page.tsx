@@ -157,6 +157,7 @@ export default function SignupPage() {
               {/* Checkbox de Aceite das Normas e Regras */}
               <div className="flex items-center gap-2 mt-2">
                 <input 
+                  id="terms"
                   type="checkbox" 
                   checked={acceptedTerms} 
                   onChange={handleCheckboxChange} 
