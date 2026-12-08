@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { Radio, RefreshCw, Search, ShieldCheck, Wrench, Zap } from 'lucide-react';
 import Header from '@/app/components/header';
+import Footer from '@/app/components/footer';
 import { getMachines } from '@/app/lib/api';
 import type { MachineAPI, MachineStatusAPI } from '@/app/types/api';
 
@@ -96,9 +97,9 @@ export default function MaquinasPage() {
   const operationalCount = machines.filter((machine) => machine.status === 'FUNCTIONAL').length;
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-[#050b33]">
+    <div className="flex min-h-screen flex-col bg-[#f5f7fb] text-[#050b33]">
       <Header />
-      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-12">
         <section className="mb-8 flex flex-col gap-6 rounded-2xl bg-[#050b33] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div className="flex items-start gap-4">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#00ff9d] text-[#050b33]">
@@ -253,6 +254,7 @@ export default function MaquinasPage() {
           </ul>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

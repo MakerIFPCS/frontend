@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { isAxiosError } from 'axios';
 import { CalendarDays, Clock3, Package, Plus, Wrench, X } from 'lucide-react';
 import Header from '@/app/components/header';
+import Footer from '@/app/components/footer';
 import {
   createLoanRequest,
   getMachines,
@@ -207,9 +208,9 @@ export default function LoansPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-[#050b33]">
+    <div className="flex min-h-screen flex-col bg-[#f5f7fb] text-[#050b33]">
       <Header />
-      <main className="mx-auto max-w-6xl px-6 py-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12">
         <div className="mb-8 flex items-center gap-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#050b33] text-[#00ff9d]">
             <Package className="h-7 w-7" />
@@ -409,6 +410,7 @@ export default function LoansPage() {
           </>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

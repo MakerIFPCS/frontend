@@ -9,6 +9,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import Header from '@/app/components/header';
+import Footer from '@/app/components/footer';
 import { API_BASE_URL } from '@/app/lib/api';
 
 const normas = [
@@ -264,6 +265,7 @@ export default function NormasPage() {
           </svg>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

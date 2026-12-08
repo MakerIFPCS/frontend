@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, Lightbulb, Users, Wrench } from 'lucide-react';
 import Image from 'next/image';
 import Header from '@/app/components/header';
+import Footer from '@/app/components/footer';
 import React from 'react';
 
 // Tipagem para o componente InfoCard
@@ -92,6 +93,7 @@ export default function HomePage() {
           </div>
         </section>
       </main>
+      <Footer />
     </div>
   );
 }

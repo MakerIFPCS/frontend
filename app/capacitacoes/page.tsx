@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Header from '@/app/components/header';
+import Footer from '@/app/components/footer';
 import type { TrainingAPI } from '@/app/types/api';
 
 type FilterOption = 'Todos' | 'Cursos' | 'Oficinas' | 'Palestras' | 'Treinamentos';
@@ -426,7 +427,7 @@ export default function CapacitacoesPage() {
         </section>
 
       </main>
-
+      <Footer />
     </div>
   );
 }
