@@ -88,6 +88,7 @@ export interface CreateLoanRequestPayload {
   pickupDate: string;
   returnDate: string;
   reason: string;
+  termsAccepted: boolean;
 }
 
 export interface LoanRequestItemAPI extends LoanRequestItemPayload {
@@ -104,6 +105,7 @@ export interface LoanRequestAPI {
   reason: string;
   status: LoanRequestStatus;
   adminNotes: string | null;
+  termsAcceptedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -144,6 +146,7 @@ export interface ProductionOrderAPI {
   status: ProductionOrderStatus;
   estimatedReadyAt?: string | null;
   adminNotes: string | null;
+  termsAcceptedAt?: string | null;
   comments: ProductionOrderCommentAPI[];
   createdAt: string;
   updatedAt: string;
@@ -155,6 +158,7 @@ export interface ProductionOrderPayload {
   notes: string;
   dimensions: string;
   file?: File;
+  termsAccepted?: boolean;
 }
 
 export interface UpdateProductionOrderPayload extends ProductionOrderPayload {

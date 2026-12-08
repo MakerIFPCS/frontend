@@ -68,6 +68,7 @@ export default function LoansPage() {
   const [pickupDate, setPickupDate] = useState('');
   const [returnDate, setReturnDate] = useState('');
   const [reason, setReason] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [loadedToken, setLoadedToken] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -171,6 +172,10 @@ export default function LoansPage() {
       setError('Informe uma quantidade válida para cada material selecionado.');
       return;
     }
+    if (!termsAccepted) {
+      setError('Você deve ler e concordar com as normas do laboratório.');
+      return;
+    }
 
     const items: LoanRequestItemPayload[] = Object.entries(selectedItems)
       .map(([key, quantityText]) => {
@@ -189,6 +194,7 @@ export default function LoansPage() {
         pickupDate,
         returnDate,
         reason: reason.trim(),
+        termsAccepted,
       });
       setRequests((current) => [request, ...current]);
       window.dispatchEvent(new CustomEvent('notifications-refresh', {
@@ -198,6 +204,7 @@ export default function LoansPage() {
       setPickupDate('');
       setReturnDate('');
       setReason('');
+      setTermsAccepted(false);
       setNotice('Pedido enviado. Você pode acompanhar a análise em “Meus pedidos”.');
     } catch (submitError: unknown) {
       setError(getApiError(submitError));
@@ -354,9 +361,30 @@ export default function LoansPage() {
                     className="mt-2 w-full resize-y rounded-lg border border-[#cbd2df] px-4 py-3 font-normal"
                   />
                 </label>
+                <label className="flex items-start gap-3 rounded-lg border border-[#dfe4ee] bg-[#f8f9fc] p-3 text-sm text-[#323d59] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-[#cbd2df] accent-[#050b33]"
+                  />
+                  <span>
+                    Li e concordo com as{' '}
+                    <a
+                      href="/normas"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#7000ff] underline hover:text-[#5500c7]"
+                    >
+                      normas do laboratório
+                    </a>
+                    .
+                  </span>
+                </label>
                 <button
                   type="submit"
-                  disabled={isSubmitting || !selectedCount || hasInvalidQuantity}
+                  disabled={isSubmitting || !selectedCount || hasInvalidQuantity || !termsAccepted}
                   className="w-full rounded-lg bg-[#050b33] px-5 py-3 font-bold text-white transition-colors hover:bg-[#101d5e] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting ? 'ENVIANDO...' : 'SOLICITAR EMPRÉSTIMO'}

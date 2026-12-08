@@ -145,6 +145,7 @@ export default function ProductionOrdersPage() {
   const [file, setFile] = useState<File | null>(null);
   const [notes, setNotes] = useState('');
   const [dimensions, setDimensions] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<number | null>(null);
   const [editType, setEditType] = useState<ProductionOrderType>('LASER_CUTTING');
   const [editMachineId, setEditMachineId] = useState('');
@@ -212,6 +213,10 @@ export default function ProductionOrdersPage() {
       setError('Selecione uma máquina disponível.');
       return;
     }
+    if (!termsAccepted) {
+      setError('Você deve ler e concordar com as normas do laboratório.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -221,6 +226,7 @@ export default function ProductionOrdersPage() {
         notes: notes.trim(),
         dimensions: dimensions.trim(),
         file: file ?? undefined,
+        termsAccepted,
       });
       setOrders((current) => [order, ...current]);
       window.dispatchEvent(new CustomEvent('notifications-refresh', {
@@ -230,6 +236,7 @@ export default function ProductionOrdersPage() {
       setNotes('');
       setDimensions('');
       setMachineId('');
+      setTermsAccepted(false);
       const fileInput = document.getElementById('order-file') as HTMLInputElement | null;
       if (fileInput) fileInput.value = '';
       setNotice('Pedido enviado. Você pode acompanhar a análise abaixo e completar os dados depois.');
@@ -400,7 +407,28 @@ export default function ProductionOrdersPage() {
                 placeholder="Descreva como pretende usar o equipamento ou faça uma pergunta."
               />
             </label>
-            <button type="submit" disabled={isSubmitting || (type !== 'LASER_CUTTING' && availableMachines.length === 0)} className="mt-5 rounded-lg bg-[#050b33] px-5 py-3 font-bold text-white transition hover:bg-[#7000ff] disabled:cursor-not-allowed disabled:opacity-50">
+            <label className="mt-5 flex items-start gap-3 rounded-lg border border-[#dfe4ee] bg-[#f8f9fc] p-3 text-sm text-[#323d59] cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={termsAccepted}
+                onChange={(event) => setTermsAccepted(event.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[#cbd2df] accent-[#050b33]"
+              />
+              <span>
+                Li e concordo com as{' '}
+                <a
+                  href="/normas"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#7000ff] underline hover:text-[#5500c7]"
+                >
+                  normas do laboratório
+                </a>
+                .
+              </span>
+            </label>
+            <button type="submit" disabled={isSubmitting || !termsAccepted || (type !== 'LASER_CUTTING' && availableMachines.length === 0)} className="mt-5 rounded-lg bg-[#050b33] px-5 py-3 font-bold text-white transition hover:bg-[#7000ff] disabled:cursor-not-allowed disabled:opacity-50">
               {isSubmitting ? 'Enviando...' : 'Enviar pedido'}
             </button>
           </fieldset>

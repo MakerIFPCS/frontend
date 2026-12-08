@@ -140,6 +140,7 @@ export async function createProductionOrder(payload: ProductionOrderPayload): Pr
   if (payload.machineId !== undefined) formData.append('machineId', String(payload.machineId));
   formData.append('notes', payload.notes);
   formData.append('dimensions', payload.dimensions);
+  if (payload.termsAccepted !== undefined) formData.append('termsAccepted', String(payload.termsAccepted));
   if (payload.file) formData.append('file', payload.file);
   const response = await api.post<ProductionOrderAPI>('/orders', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -153,6 +154,7 @@ export async function updateMyProductionOrder(payload: UpdateProductionOrderPayl
   if (payload.machineId !== undefined) formData.append('machineId', String(payload.machineId));
   formData.append('notes', payload.notes);
   formData.append('dimensions', payload.dimensions);
+  if (payload.termsAccepted !== undefined) formData.append('termsAccepted', String(payload.termsAccepted));
   if (payload.file) formData.append('file', payload.file);
   const response = await api.put<ProductionOrderAPI>(`/orders/${payload.id}`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
