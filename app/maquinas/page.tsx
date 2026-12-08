@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
-import { Radio, RefreshCw, Search, ShieldCheck, Wrench, Zap } from 'lucide-react';
+import { AlertTriangle, Radio, RefreshCw, Search, ShieldCheck, Wrench, X, Zap } from 'lucide-react';
 import Header from '@/app/components/header';
-import { getMachines } from '@/app/lib/api';
-import type { MachineAPI, MachineStatusAPI } from '@/app/types/api';
+import { createMachineReport, getMachines } from '@/app/lib/api';
+import type { MachineAPI, MachineStatusAPI, MaintenanceSeverity } from '@/app/types/api';
 
 type StatusFilter = MachineStatusAPI | 'ALL';
 
@@ -42,7 +42,13 @@ export default function MaquinasPage() {
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [reportingMachine, setReportingMachine] = useState<MachineAPI | null>(null);
+  const [reportSeverity, setReportSeverity] = useState<MaintenanceSeverity>('MEDIUM');
+  const [reportDescription, setReportDescription] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [isReporting, setIsReporting] = useState(false);
 
   useEffect(() => {
     getMachines()
@@ -66,6 +72,41 @@ export default function MaquinasPage() {
       setError('Não foi possível carregar as máquinas. Verifique sua conexão e tente novamente.');
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  function openReportModal(machine: MachineAPI) {
+    setReportingMachine(machine);
+    setReportSeverity('MEDIUM');
+    setReportDescription('');
+    setReportError('');
+  }
+
+  async function handleSubmitReport(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reportingMachine) return;
+    const trimmed = reportDescription.trim();
+    if (!trimmed) {
+      setReportError('Descreva o problema encontrado na máquina.');
+      return;
+    }
+
+    setIsReporting(true);
+    setReportError('');
+    try {
+      const report = await createMachineReport(reportingMachine.id, {
+        description: trimmed,
+        severity: reportSeverity,
+      });
+      window.dispatchEvent(new CustomEvent('notifications-refresh', {
+        detail: { kind: 'maintenance', id: report.id },
+      }));
+      setNotice(`Problema reportado para "${reportingMachine.name}". A administração foi notificada.`);
+      setReportingMachine(null);
+    } catch {
+      setReportError('Não foi possível enviar o reporte. Verifique se você está conectado à sua conta.');
+    } finally {
+      setIsReporting(false);
     }
   }
 
@@ -176,6 +217,13 @@ export default function MaquinasPage() {
           </label>
         </section>
 
+        {notice && (
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
+            <p>{notice}</p>
+            <button type="button" onClick={() => setNotice('')} className="font-bold underline">Fechar</button>
+          </div>
+        )}
+
         {error && (
           <div className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between" role="alert">
             <p>{error}</p>
@@ -247,12 +295,88 @@ export default function MaquinasPage() {
                       {machine.access === 'RESTRICTED' ? 'Acesso restrito' : 'Acesso livre'}
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => openReportModal(machine)}
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                  >
+                    <AlertTriangle className="h-4 w-4" />
+                    Reportar problema
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </main>
+
+      {reportingMachine && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+          <div className="w-full max-w-md rounded-2xl border border-[#dfe4ee] bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="report-modal-title" className="text-lg font-bold text-[#050b33]">Reportar problema</h2>
+                <p className="mt-1 text-sm text-[#56617d]">{reportingMachine.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportingMachine(null)}
+                aria-label="Fechar"
+                className="rounded-lg p-1.5 text-[#56617d] hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitReport} className="mt-4 space-y-4">
+              {reportError && (
+                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
+                  {reportError}
+                </p>
+              )}
+              <label className="block text-sm font-semibold text-[#050b33]">
+                Urgência
+                <select
+                  value={reportSeverity}
+                  onChange={(event) => setReportSeverity(event.target.value as MaintenanceSeverity)}
+                  className="mt-1.5 w-full rounded-lg border border-[#cbd2df] bg-white px-3 py-2.5 text-sm font-normal"
+                >
+                  <option value="LOW">Baixa — não impede o uso</option>
+                  <option value="MEDIUM">Média — precisa de revisão</option>
+                  <option value="HIGH">Alta — máquina parada / risco</option>
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-[#050b33]">
+                Descrição do problema
+                <textarea
+                  required
+                  rows={4}
+                  maxLength={1000}
+                  value={reportDescription}
+                  onChange={(event) => setReportDescription(event.target.value)}
+                  placeholder="Ex.: Bico entupido, eixo travando, peça solta..."
+                  className="mt-1.5 w-full resize-y rounded-lg border border-[#cbd2df] px-3 py-2.5 text-sm font-normal"
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReportingMachine(null)}
+                  className="rounded-lg border border-[#cbd2df] px-4 py-2 text-sm font-semibold text-[#56617d] hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isReporting}
+                  className="rounded-lg bg-[#050b33] px-4 py-2 text-sm font-bold text-white hover:bg-[#101d5e] disabled:opacity-50"
+                >
+                  {isReporting ? 'Enviando...' : 'Enviar reporte'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

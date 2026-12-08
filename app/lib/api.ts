@@ -7,6 +7,9 @@ import type {
   MaterialPayload,
   MachineAPI,
   MachinePayload,
+  MaintenanceReportAPI,
+  CreateMaintenanceReportPayload,
+  ResolveMaintenanceReportPayload,
   TrainingAPI,    
   TrainingPayload,
   ProductionOrderAPI,
@@ -217,4 +220,30 @@ export async function updateTraining(id: string | number, payload: TrainingPaylo
 
 export async function deleteTraining(id: string | number): Promise<void> {
   await api.delete(`/trainings/${id}`);
+}
+
+export async function createMachineReport(
+  machineId: number,
+  payload: CreateMaintenanceReportPayload,
+): Promise<MaintenanceReportAPI> {
+  const response = await api.post<MaintenanceReportAPI>(`/machines/${machineId}/reports`, payload);
+  return response.data;
+}
+
+export async function getMaintenanceReports(): Promise<MaintenanceReportAPI[]> {
+  const response = await api.get<MaintenanceReportAPI[]>('/machines/reports');
+  return response.data;
+}
+
+export async function putMachineInMaintenance(reportId: number): Promise<MaintenanceReportAPI> {
+  const response = await api.patch<MaintenanceReportAPI>(`/machines/reports/${reportId}/maintenance`);
+  return response.data;
+}
+
+export async function resolveMaintenanceReport(
+  reportId: number,
+  payload?: ResolveMaintenanceReportPayload,
+): Promise<MaintenanceReportAPI> {
+  const response = await api.patch<MaintenanceReportAPI>(`/machines/reports/${reportId}/resolve`, payload ?? {});
+  return response.data;
 }

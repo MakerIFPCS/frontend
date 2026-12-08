@@ -34,11 +34,20 @@ import {
   Camera,
   Trash2,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import Header from '@/app/components/header';
-import { createMachine, deleteMachine, getMachines, updateMachine } from '@/app/lib/api';
+import {
+  createMachine,
+  deleteMachine,
+  getMachines,
+  getMaintenanceReports,
+  putMachineInMaintenance,
+  resolveMaintenanceReport,
+  updateMachine,
+} from '@/app/lib/api';
 import { useAdminAccess } from '@/app/lib/use-admin-access';
-import type { MachineAPI, MachinePayload, MachineStatusAPI } from '@/app/types/api';
+import type { MachineAPI, MachinePayload, MachineStatusAPI, MaintenanceReportAPI } from '@/app/types/api';
 
 export type MachineStatus = 'Em operação' | 'Disponível' | 'Inativo';
 export type MachineType = 'Impressão 3D' | 'Corte a Laser' | 'CNC';
@@ -111,6 +120,9 @@ export default function MaquinasAdmPage() {
   });
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [reports, setReports] = useState<MaintenanceReportAPI[]>([]);
+  const [showResolvedReports, setShowResolvedReports] = useState(false);
+  const [busyReportId, setBusyReportId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const showToast = useCallback((text: string) => {
@@ -122,10 +134,48 @@ export default function MaquinasAdmPage() {
 
   useEffect(() => {
     if (!authorized) return;
-    getMachines()
-      .then((data) => setMachines(data.map(toMachine)))
+    Promise.all([getMachines(), getMaintenanceReports()])
+      .then(([machineData, reportData]) => {
+        setMachines(machineData.map(toMachine));
+        setReports(reportData);
+      })
       .catch(() => showToast('Não foi possível carregar as máquinas. Verifique a conexão com o servidor.'));
   }, [authorized, showToast]);
+
+  const visibleReports = useMemo(
+    () => (showResolvedReports ? reports : reports.filter((report) => report.status !== 'RESOLVED')),
+    [reports, showResolvedReports],
+  );
+
+  async function handlePutInMaintenance(report: MaintenanceReportAPI) {
+    setBusyReportId(report.id);
+    try {
+      const updated = await putMachineInMaintenance(report.id);
+      setReports((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      const refreshedMachines = await getMachines();
+      setMachines(refreshedMachines.map(toMachine));
+      showToast(`"${report.machineName}" foi colocada em manutenção.`);
+    } catch {
+      showToast('Não foi possível colocar a máquina em manutenção.');
+    } finally {
+      setBusyReportId(null);
+    }
+  }
+
+  async function handleResolveReport(report: MaintenanceReportAPI) {
+    setBusyReportId(report.id);
+    try {
+      const updated = await resolveMaintenanceReport(report.id);
+      setReports((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      const refreshedMachines = await getMachines();
+      setMachines(refreshedMachines.map(toMachine));
+      showToast(`Ocorrência #${report.id} marcada como resolvida.`);
+    } catch {
+      showToast('Não foi possível resolver a ocorrência.');
+    } finally {
+      setBusyReportId(null);
+    }
+  }
 
   function handleOpenEdit(machine: Machine) {
     setEditingMachine(machine);
@@ -670,6 +720,110 @@ export default function MaquinasAdmPage() {
               </div>
             </div>
           </div>
+
+          {/* OCORRÊNCIAS E MANUTENÇÃO */}
+          <section className="mt-8 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-[#050b33]">Ocorrências e Manutenção</h2>
+                  <p className="text-xs text-slate-500">
+                    Problemas reportados pelos usuários. Colocar em manutenção bloqueia novos pedidos e empréstimos.
+                  </p>
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showResolvedReports}
+                  onChange={(e) => setShowResolvedReports(e.target.checked)}
+                  className="rounded border-slate-300 accent-[#050b33]"
+                />
+                Mostrar resolvidas
+              </label>
+            </div>
+
+            {visibleReports.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                Nenhuma ocorrência {showResolvedReports ? 'registrada' : 'em aberto'} no momento.
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {visibleReports.map((report) => (
+                  <li key={report.id} className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-[#050b33]">{report.machineName}</span>
+                        {report.machineCode && (
+                          <span className="text-xs font-mono text-slate-500">{report.machineCode}</span>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            report.severity === 'HIGH'
+                              ? 'bg-rose-100 text-rose-700'
+                              : report.severity === 'MEDIUM'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          Urgência {report.severity === 'HIGH' ? 'Alta' : report.severity === 'MEDIUM' ? 'Média' : 'Baixa'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            report.status === 'OPEN'
+                              ? 'bg-blue-100 text-blue-700'
+                              : report.status === 'IN_MAINTENANCE'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-700'
+                          }`}
+                        >
+                          {report.status === 'OPEN'
+                            ? 'Aberta'
+                            : report.status === 'IN_MAINTENANCE'
+                              ? 'Em manutenção'
+                              : 'Resolvida'}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-700">{report.description}</p>
+                      <p className="text-xs text-slate-500">
+                        Reportado por <strong>{report.reporterName}</strong> em{' '}
+                        {new Date(report.createdAt).toLocaleString('pt-BR')}
+                        {report.resolvedByName && report.resolvedAt && (
+                          <> · Resolvido por {report.resolvedByName} em {new Date(report.resolvedAt).toLocaleString('pt-BR')}</>
+                        )}
+                      </p>
+                    </div>
+
+                    {report.status !== 'RESOLVED' && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {report.status === 'OPEN' && (
+                          <button
+                            type="button"
+                            disabled={busyReportId === report.id}
+                            onClick={() => handlePutInMaintenance(report)}
+                            className="px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-bold hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            Colocar em manutenção
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busyReportId === report.id}
+                          onClick={() => handleResolveReport(report)}
+                          className="px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          Marcar como resolvido
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </main>
       </div>
 

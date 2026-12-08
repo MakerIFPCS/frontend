@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { isAxiosError } from 'axios';
 import {
+  AlertTriangle,
   ArrowRight,
   BellRing,
   Clock3,
@@ -13,14 +14,15 @@ import {
   Scissors,
 } from 'lucide-react';
 import Header from '@/app/components/header';
-import { getLoanRequests, getProductionOrders } from '@/app/lib/api';
+import { getLoanRequests, getMaintenanceReports, getProductionOrders } from '@/app/lib/api';
 import { useAdminAccess } from '@/app/lib/use-admin-access';
 import type {
   LoanRequestAPI,
+  MaintenanceReportAPI,
   ProductionOrderAPI,
 } from '@/app/types/api';
 
-type RequestKind = 'order' | 'loan';
+type RequestKind = 'order' | 'loan' | 'maintenance';
 type KindFilter = 'ALL' | RequestKind;
 type StatusFilter = 'PENDING' | 'ALL';
 
@@ -39,11 +41,13 @@ interface AdminRequest {
 const KIND_LABELS: Record<RequestKind, string> = {
   order: 'Pedido de fabricação',
   loan: 'Empréstimo',
+  maintenance: 'Manutenção',
 };
 
 const KIND_STYLES: Record<RequestKind, string> = {
   order: 'bg-violet-50 text-violet-800',
   loan: 'bg-emerald-50 text-emerald-800',
+  maintenance: 'bg-amber-50 text-amber-800',
 };
 
 function isPendingStatus(status: string) {
@@ -95,6 +99,25 @@ function mapLoans(loans: LoanRequestAPI[]): AdminRequest[] {
   }));
 }
 
+function mapMaintenanceReports(reports: MaintenanceReportAPI[]): AdminRequest[] {
+  const severityLabels: Record<MaintenanceReportAPI['severity'], string> = {
+    LOW: 'Urgência baixa',
+    MEDIUM: 'Urgência média',
+    HIGH: 'Urgência alta',
+  };
+  return reports.map((report) => ({
+    id: `maintenance:${report.id}`,
+    kind: 'maintenance',
+    title: `${report.machineName} · Ocorrência #${report.id}`,
+    requester: report.reporterName,
+    summary: `${severityLabels[report.severity]} — ${report.description}`,
+    status: report.status,
+    createdAt: report.createdAt,
+    href: '/Maquinas-ADM',
+    pending: report.status !== 'RESOLVED',
+  }));
+}
+
 function formatDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Data não disponível';
@@ -113,6 +136,9 @@ function getStatusLabel(status: string) {
     IN_PRODUCTION: 'Em produção',
     READY_FOR_PICKUP: 'Pronto para retirada',
     REJECTED: 'Recusado',
+    OPEN: 'Aberta',
+    IN_MAINTENANCE: 'Em manutenção',
+    RESOLVED: 'Resolvida',
   };
   return labels[status] ?? status;
 }
@@ -157,14 +183,16 @@ export default function AdminNotificationsPage() {
       setError('');
 
       try {
-        const [orders, loans] = await Promise.all([
+        const [orders, loans, reports] = await Promise.all([
           getProductionOrders(),
           getLoanRequests(),
+          getMaintenanceReports(),
         ]);
         if (active) {
           setRequests([
             ...mapOrders(orders),
             ...mapLoans(loans),
+            ...mapMaintenanceReports(reports),
           ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
         }
       } catch (loadError: unknown) {
@@ -206,6 +234,7 @@ export default function AdminNotificationsPage() {
     () => ({
       order: requests.filter((request) => request.kind === 'order' && request.pending).length,
       loan: requests.filter((request) => request.kind === 'loan' && request.pending).length,
+      maintenance: requests.filter((request) => request.kind === 'maintenance' && request.pending).length,
     }),
     [requests],
   );
@@ -242,7 +271,7 @@ export default function AdminNotificationsPage() {
           A central atualiza automaticamente a cada 30 segundos.
         </p>
 
-        <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Resumo das solicitações">
+        <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Resumo das solicitações">
           <div className="rounded-xl border border-[#dfe4ee] bg-white p-5 shadow-sm">
             <p className="text-sm font-semibold text-[#56617d]">Pendentes</p>
             <p className="mt-2 text-3xl font-extrabold">{pendingCount}</p>
@@ -255,6 +284,10 @@ export default function AdminNotificationsPage() {
             <p className="flex items-center gap-2 text-sm font-semibold text-[#56617d]"><Handshake className="h-4 w-4 text-emerald-700" /> Empréstimos</p>
             <p className="mt-2 text-3xl font-extrabold">{kindCounts.loan}</p>
           </div>
+          <div className="rounded-xl border border-[#dfe4ee] bg-white p-5 shadow-sm">
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#56617d]"><AlertTriangle className="h-4 w-4 text-amber-700" /> Manutenção</p>
+            <p className="mt-2 text-3xl font-extrabold">{kindCounts.maintenance}</p>
+          </div>
         </section>
 
         <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfe4ee] bg-white p-4 shadow-sm">
@@ -263,6 +296,7 @@ export default function AdminNotificationsPage() {
               ['ALL', 'Todos'],
               ['order', 'Fabricação'],
               ['loan', 'Empréstimos'],
+              ['maintenance', 'Manutenção'],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
@@ -306,7 +340,11 @@ export default function AdminNotificationsPage() {
         ) : (
           <ul className="space-y-3">
             {filteredRequests.map((request) => {
-              const Icon = request.kind === 'order' ? Scissors : Package;
+              const Icon = request.kind === 'order'
+                ? Scissors
+                : request.kind === 'maintenance'
+                  ? AlertTriangle
+                  : Package;
               return (
                 <li key={request.id} className="rounded-xl border border-[#dfe4ee] bg-white p-5 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-4">

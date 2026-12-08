@@ -216,3 +216,34 @@ export interface TrainingPayload {
   location: string;
   image?: string;
 }
+
+export type MaintenanceSeverity = 'LOW' | 'MEDIUM' | 'HIGH';
+export type MaintenanceReportStatus = 'OPEN' | 'IN_MAINTENANCE' | 'RESOLVED';
+
+export interface MaintenanceReportAPI {
+  id: number;
+  machineId: number;
+  machineName: string;
+  machineCode: string | null;
+  machineStatus: MachineStatusAPI;
+  reporterName: string;
+  reporterEmail: string;
+  description: string;
+  severity: MaintenanceSeverity;
+  status: MaintenanceReportStatus;
+  adminNotes: string | null;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateMaintenanceReportPayload {
+  description: string;
+  severity: MaintenanceSeverity;
+}
+
+export interface ResolveMaintenanceReportPayload {
+  adminNotes?: string;
+  nextMachineStatus?: MachineStatusAPI;
+}

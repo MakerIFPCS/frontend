@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { Bell, Check, X } from 'lucide-react';
 import {
   getLoanRequests,
+  getMaintenanceReports,
   getMyLoanRequests,
   getMyProductionOrders,
   getProductionOrders,
 } from '@/app/lib/api';
 import type {
   LoanRequestAPI,
+  MaintenanceReportAPI,
   ProductionOrderAPI,
 } from '@/app/types/api';
 
@@ -66,6 +68,7 @@ function createSnapshot(
   role: string,
   orders: ProductionOrderAPI[],
   loans: LoanRequestAPI[],
+  reports: MaintenanceReportAPI[] = [],
 ) {
   const snapshot: Record<string, NotificationSnapshotEntry> = {};
 
@@ -74,6 +77,11 @@ function createSnapshot(
       LASER_CUTTING: 'corte a laser',
       THREE_D_PRINTING: 'impressão 3D',
       CNC_MACHINING: 'usinagem CNC',
+    };
+    const severityLabels: Record<MaintenanceReportAPI['severity'], string> = {
+      LOW: 'Urgência baixa',
+      MEDIUM: 'Urgência média',
+      HIGH: 'Urgência alta',
     };
     for (const order of orders) {
       snapshot[`order:${order.id}`] = {
@@ -91,6 +99,15 @@ function createSnapshot(
         message: `${loan.items.map((item) => item.name).join(', ') || 'Solicitação de itens'} · ${loan.requesterName}.`,
         href: '/Emprestimos-ADM',
         createdAt: loan.createdAt,
+      };
+    }
+    for (const report of reports) {
+      snapshot[`maintenance:${report.id}`] = {
+        status: report.status,
+        title: `Problema em ${report.machineName} #${report.id}`,
+        message: `${severityLabels[report.severity]} · ${report.reporterName}: ${report.description}`,
+        href: '/Maquinas-ADM',
+        createdAt: report.createdAt,
       };
     }
     return snapshot;
@@ -144,14 +161,17 @@ function isNotificationItem(value: unknown): value is NotificationItem {
     && typeof value.read === 'boolean';
 }
 
-function isCreatedRequestDetail(value: unknown): value is { kind: 'order' | 'loan'; id: number } {
+function isCreatedRequestDetail(value: unknown): value is { kind: 'order' | 'loan' | 'maintenance'; id: number } {
   return isRecord(value)
-    && (value.kind === 'order' || value.kind === 'loan')
+    && (value.kind === 'order' || value.kind === 'loan' || value.kind === 'maintenance')
     && typeof value.id === 'number';
 }
 
 function isPendingAdminRequest(key: string, status: string) {
   const normalizedStatus = status.toLocaleLowerCase('pt-BR');
+  if (key.startsWith('maintenance:')) {
+    return status === 'OPEN' || status === 'IN_MAINTENANCE';
+  }
   if (key.startsWith('scheduling:')) {
     return normalizedStatus === 'pending'
       || normalizedStatus === 'aguardando análise'
@@ -273,12 +293,12 @@ export default function NotificationBell({
 
       try {
         const previous = loadStore(storageKey);
-        const [orders, loans] = userRole === 'ADMIN'
-          ? await Promise.all([getProductionOrders(), getLoanRequests()])
-          : await Promise.all([getMyProductionOrders(), getMyLoanRequests()]);
+        const [orders, loans, reports] = userRole === 'ADMIN'
+          ? await Promise.all([getProductionOrders(), getLoanRequests(), getMaintenanceReports()])
+          : [...await Promise.all([getMyProductionOrders(), getMyLoanRequests()]), [] as MaintenanceReportAPI[]];
         if (!active) return;
         const latestStore = loadStore(storageKey) ?? previous;
-        const currentSnapshot = createSnapshot(userRole, orders, loans);
+        const currentSnapshot = createSnapshot(userRole, orders, loans, reports);
         const newNotifications = getNewNotifications(
           latestStore,
           currentSnapshot,
@@ -443,9 +463,8 @@ export default function NotificationBell({
                       markAsRead(notification.id);
                       setIsOpen(false);
                     }}
-                    className={`block px-4 py-3 transition-colors hover:bg-[#f5f7fb] ${
-                      notification.read ? 'bg-white' : 'bg-[#f4fff9]'
-                    }`}
+                    className={`block px-4 py-3 transition-colors hover:bg-[#f5f7fb] ${notification.read ? 'bg-white' : 'bg-[#f4fff9]'
+                      }`}
                   >
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-sm font-bold">{notification.title}</span>
